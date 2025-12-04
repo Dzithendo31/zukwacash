@@ -1,0 +1,136 @@
+import { Router, Request, Response } from 'express';
+import multer from 'multer';
+import { Account } from '../models/Account';
+import { Transaction } from '../models/Transaction';
+import { parseCSV } from '../services/csvParser';
+import { generateTransactionHash } from '../services/transactionUtils';
+
+const router = Router();
+const upload = multer({ storage: multer.memoryStorage() });
+
+// GET /api/accounts - List all accounts
+router.get('/', async (req: Request, res: Response) => {
+  try {
+    const accounts = await Account.find({ userId: req.userId }).sort({ createdAt: -1 });
+    
+    // Calculate current balance for each account (from latest transaction)
+    const accountsWithBalance = await Promise.all(
+      accounts.map(async (account) => {
+        const latestTransaction = await Transaction
+          .findOne({ accountId: account._id, userId: req.userId })
+          .sort({ date: -1, createdAt: -1 });
+        
+        return {
+          ...account.toJSON(),
+          currentBalance: latestTransaction?.balanceAfter ?? 0,
+        };
+      })
+    );
+    
+    res.json(accountsWithBalance);
+  } catch (error) {
+    console.error('Error fetching accounts:', error);
+    res.status(500).json({ error: 'Failed to fetch accounts' });
+  }
+});
+
+// POST /api/accounts - Create new account
+router.post('/', async (req: Request, res: Response) => {
+  try {
+    const { name, institution, type, accountNumberMasked } = req.body;
+    
+    if (!name || !type) {
+      return res.status(400).json({ error: 'Name and type are required' });
+    }
+    
+    const account = new Account({
+      userId: req.userId,
+      name,
+      institution,
+      type,
+      accountNumberMasked: accountNumberMasked || '',
+    });
+    
+    await account.save();
+    res.status(201).json(account);
+  } catch (error) {
+    console.error('Error creating account:', error);
+    res.status(500).json({ error: 'Failed to create account' });
+  }
+});
+
+// POST /api/accounts/:id/import-csv - Import CSV transactions
+router.post('/:id/import-csv', upload.single('file'), async (req: Request, res: Response) => {
+  try {
+    const accountId = req.params.id;
+    
+    // Verify account exists and belongs to user
+    const account = await Account.findOne({ _id: accountId, userId: req.userId });
+    if (!account) {
+      return res.status(404).json({ error: 'Account not found' });
+    }
+    
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+    
+    // Check file type
+    if (!req.file.originalname.toLowerCase().endsWith('.csv')) {
+      return res.status(400).json({ error: 'Only CSV files are supported' });
+    }
+    
+    const csvContent = req.file.buffer.toString('utf-8');
+    const parseResult = parseCSV(csvContent);
+    
+    let importedCount = 0;
+    let duplicateCount = 0;
+    const importedTransactions: any[] = [];
+    
+    for (const parsedTx of parseResult.transactions) {
+      const hash = generateTransactionHash(
+        accountId,
+        parsedTx.date,
+        parsedTx.description,
+        parsedTx.amount
+      );
+      
+      // Check if transaction already exists
+      const existing = await Transaction.findOne({ hash });
+      if (existing) {
+        duplicateCount++;
+        continue;
+      }
+      
+      const transaction = new Transaction({
+        userId: req.userId,
+        accountId: account._id,
+        date: parsedTx.date,
+        description: parsedTx.description,
+        amount: parsedTx.amount,
+        balanceAfter: parsedTx.balance,
+        hash,
+      });
+      
+      await transaction.save();
+      importedCount++;
+      importedTransactions.push(transaction);
+    }
+    
+    // Get last 10 imported for preview
+    const preview = importedTransactions.slice(-10).map(tx => tx.toJSON());
+    
+    res.json({
+      totalRows: parseResult.transactions.length + parseResult.errors.length,
+      importedCount,
+      duplicateCount,
+      errorCount: parseResult.errors.length,
+      errors: parseResult.errors,
+      preview,
+    });
+  } catch (error) {
+    console.error('Error importing CSV:', error);
+    res.status(500).json({ error: 'Failed to import CSV' });
+  }
+});
+
+export default router;
