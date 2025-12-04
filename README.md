@@ -4,13 +4,13 @@ A single-user personal finance tracking application built with Node.js, Express,
 
 ## Features
 
-- 🏦 **Multiple Account Support**: Bank, Credit Card, Savings, Investment, and Loan accounts
-- 📊 **CSV Import**: Manual CSV uploads with idempotency and error handling
-- 🔄 **Transfer Detection**: Automatic detection of cross-account transfers
-- 🏷️ **Categories & Budgets**: Organize expenses and set monthly budgets with alerts
-- 📈 **Analytics Dashboard**: Visual charts showing spending by category and budget progress
-- 🔒 **Encryption**: AES-256-GCM encryption for sensitive data (descriptions, account numbers)
-- 💰 **Net Worth Tracking**: Real-time calculation including credit cards and loans
+- **Multiple Account Support**: Bank, Credit Card, Savings, Investment, and Loan accounts
+- **CSV Import**: Manual CSV uploads with idempotency and error handling
+- **Transfer Detection**: Automatic detection of cross-account transfers
+- **Categories & Budgets**: Organize expenses and set monthly budgets with alerts
+- **Analytics Dashboard**: Visual charts showing spending by category and budget progress
+- **Encryption**: AES-256-GCM encryption for sensitive data (descriptions, account numbers)
+- **Net Worth Tracking**: Real-time calculation including credit cards and loans
 - 🇿🇦 **ZAR Currency**: Designed for South African Rands
 
 ## Tech Stack
