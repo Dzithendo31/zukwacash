@@ -1,23 +1,90 @@
-import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { accountsApi } from '../api/client';
-import Card from '../components/Card';
-import { formatCurrency } from '../lib/utils';
-import type { Account } from '../types';
+import {
+  Building2,
+  CreditCard,
+  Landmark,
+  PiggyBank,
+  TrendingUp,
+  Plus,
+  Upload,
+  CheckCircle2,
+  AlertCircle,
+  CopyCheck,
+  Loader2,
+} from 'lucide-react';
+import { accountsApi } from '@/api/client';
+import { formatCurrency, cn } from '@/lib/utils';
+import type { Account, ImportResult } from '@/types';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+
+type AccountType = Account['type'];
+
+const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
+  { value: 'bank', label: 'Bank' },
+  { value: 'credit_card', label: 'Credit Card' },
+  { value: 'savings', label: 'Savings' },
+  { value: 'investment', label: 'Investment' },
+  { value: 'loan', label: 'Loan' },
+];
+
+const ACCOUNT_ICONS: Record<AccountType, ReactNode> = {
+  bank: <Landmark className="h-4 w-4" />,
+  credit_card: <CreditCard className="h-4 w-4" />,
+  savings: <PiggyBank className="h-4 w-4" />,
+  investment: <TrendingUp className="h-4 w-4" />,
+  loan: <Building2 className="h-4 w-4" />,
+};
+
+const ACCOUNT_LABELS: Record<AccountType, string> = {
+  bank: 'Bank',
+  credit_card: 'Credit Card',
+  savings: 'Savings',
+  investment: 'Investment',
+  loan: 'Loan',
+};
 
 export default function Accounts() {
   const queryClient = useQueryClient();
-  const [isCreating, setIsCreating] = useState(false);
-  const [uploadingAccountId, setUploadingAccountId] = useState<string | null>(null);
-  const [uploadResult, setUploadResult] = useState<any>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [uploadResult, setUploadResult] = useState<ImportResult | null>(null);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [newAccount, setNewAccount] = useState({
     name: '',
     institution: '',
-    type: 'bank' as Account['type'],
+    type: 'bank' as AccountType,
     accountNumberMasked: '',
   });
 
-  const { data: accounts = [] } = useQuery({
+  const { data: accounts = [], isLoading } = useQuery({
     queryKey: ['accounts'],
     queryFn: () => accountsApi.getAll().then((res) => res.data),
   });
@@ -26,7 +93,7 @@ export default function Accounts() {
     mutationFn: accountsApi.create,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
-      setIsCreating(false);
+      setCreateOpen(false);
       setNewAccount({ name: '', institution: '', type: 'bank', accountNumberMasked: '' });
     },
   });
@@ -34,159 +101,325 @@ export default function Accounts() {
   const uploadMutation = useMutation({
     mutationFn: ({ accountId, file }: { accountId: string; file: File }) =>
       accountsApi.importCSV(accountId, file),
-    onSuccess: (response, variables) => {
+    onSuccess: (response) => {
       setUploadResult(response.data);
+      setUploadingId(null);
       queryClient.invalidateQueries({ queryKey: ['transactions'] });
       queryClient.invalidateQueries({ queryKey: ['accounts'] });
+    },
+    onError: () => {
+      setUploadingId(null);
     },
   });
 
   const handleFileUpload = (accountId: string, file: File) => {
+    setUploadingId(accountId);
     uploadMutation.mutate({ accountId, file });
   };
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold text-gray-800">Accounts</h1>
-        <button
-          onClick={() => setIsCreating(true)}
-          className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
-        >
-          + Add Account
-        </button>
-      </div>
-
-      {/* Account Creation Form */}
-      {isCreating && (
-        <Card>
-          <h3 className="text-lg font-semibold mb-4">Create New Account</h3>
-          <div className="space-y-4">
-            <input
-              type="text"
-              placeholder="Account Name"
-              className="w-full px-3 py-2 border rounded-lg"
-              value={newAccount.name}
-              onChange={(e) => setNewAccount({ ...newAccount, name: e.target.value })}
-            />
-            <input
-              type="text"
-              placeholder="Institution (optional)"
-              className="w-full px-3 py-2 border rounded-lg"
-              value={newAccount.institution}
-              onChange={(e) => setNewAccount({ ...newAccount, institution: e.target.value })}
-            />
-            <select
-              className="w-full px-3 py-2 border rounded-lg"
-              value={newAccount.type}
-              onChange={(e) => setNewAccount({ ...newAccount, type: e.target.value as Account['type'] })}
-            >
-              <option value="bank">Bank</option>
-              <option value="credit_card">Credit Card</option>
-              <option value="savings">Savings</option>
-              <option value="investment">Investment</option>
-              <option value="loan">Loan</option>
-            </select>
-            <input
-              type="text"
-              placeholder="Account Number (masked, e.g., ****1234)"
-              className="w-full px-3 py-2 border rounded-lg"
-              value={newAccount.accountNumberMasked}
-              onChange={(e) => setNewAccount({ ...newAccount, accountNumberMasked: e.target.value })}
-            />
-            <div className="flex gap-2">
-              <button
-                onClick={() => createMutation.mutate(newAccount)}
-                disabled={!newAccount.name || !newAccount.type}
-                className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-gray-300"
-              >
-                Create
-              </button>
-              <button
-                onClick={() => setIsCreating(false)}
-                className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      {/* Account List */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {accounts.map((account) => (
-          <Card key={account._id}>
-            <div className="flex justify-between items-start mb-4">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-800">{account.name}</h3>
-                <p className="text-sm text-gray-500">{account.institution}</p>
-                <p className="text-xs text-gray-400 mt-1">{account.accountNumberMasked}</p>
-              </div>
-              <span className="px-2 py-1 bg-primary-100 text-primary-700 rounded text-xs font-medium">
-                {account.type.replace('_', ' ').toUpperCase()}
-              </span>
-            </div>
-
-            <div className="text-2xl font-bold text-gray-800 mb-4">
-              {formatCurrency(account.currentBalance || 0)}
-            </div>
-
-            <div className="mt-4">
-              <label className="block">
-                <span className="text-sm font-medium text-gray-700 mb-2 block">
-                  Upload CSV Transactions
-                </span>
-                <input
-                  type="file"
-                  accept=".csv"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      handleFileUpload(account._id, file);
-                      setUploadingAccountId(account._id);
-                    }
-                  }}
-                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary-50 file:text-primary-700 hover:file:bg-primary-100"
+      {/* Header */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div>
+          <p className="text-sm text-muted-foreground">
+            {accounts.length} account{accounts.length !== 1 ? 's' : ''} connected
+          </p>
+          <h2 className="text-2xl font-semibold tracking-tight">Your accounts</h2>
+        </div>
+        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+          <DialogTrigger asChild>
+            <Button>
+              <Plus className="h-4 w-4" />
+              Add account
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create new account</DialogTitle>
+              <DialogDescription>
+                Add a bank, credit card, savings, investment, or loan account.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="account-name">Account name</Label>
+                <Input
+                  id="account-name"
+                  placeholder="e.g. FNB Cheque"
+                  value={newAccount.name}
+                  onChange={(e) => setNewAccount({ ...newAccount, name: e.target.value })}
                 />
-              </label>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="institution">Institution</Label>
+                <Input
+                  id="institution"
+                  placeholder="e.g. First National Bank (optional)"
+                  value={newAccount.institution}
+                  onChange={(e) =>
+                    setNewAccount({ ...newAccount, institution: e.target.value })
+                  }
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Account type</Label>
+                <Select
+                  value={newAccount.type}
+                  onValueChange={(v) =>
+                    setNewAccount({ ...newAccount, type: v as AccountType })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ACCOUNT_TYPES.map((t) => (
+                      <SelectItem key={t.value} value={t.value}>
+                        {t.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="mask">Account number (masked)</Label>
+                <Input
+                  id="mask"
+                  placeholder="****1234"
+                  value={newAccount.accountNumberMasked}
+                  onChange={(e) =>
+                    setNewAccount({ ...newAccount, accountNumberMasked: e.target.value })
+                  }
+                />
+              </div>
             </div>
-          </Card>
-        ))}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCreateOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => createMutation.mutate(newAccount)}
+                disabled={!newAccount.name || createMutation.isPending}
+              >
+                {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                Create account
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
 
-      {/* Upload Result Modal */}
-      {uploadResult && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg p-6 max-w-lg w-full">
-            <h3 className="text-lg font-semibold mb-4">Import Results</h3>
-            <div className="space-y-2 mb-4">
-              <p>Total Rows: {uploadResult.totalRows}</p>
-              <p className="text-green-600">Imported: {uploadResult.importedCount}</p>
-              <p className="text-yellow-600">Duplicates: {uploadResult.duplicateCount}</p>
-              <p className="text-red-600">Errors: {uploadResult.errorCount}</p>
+      {/* Account grid */}
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-6">
+                <div className="h-24 animate-pulse rounded-md bg-muted" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : accounts.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+              <Landmark className="h-5 w-5 text-muted-foreground" />
             </div>
-            {uploadResult.errors?.length > 0 && (
-              <div className="mb-4">
-                <h4 className="font-medium text-sm mb-2">Errors:</h4>
-                <div className="max-h-32 overflow-y-auto text-sm text-red-600">
-                  {uploadResult.errors.map((err: any, i: number) => (
-                    <div key={i}>
-                      Row {err.row}: {err.error}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            <button
-              onClick={() => setUploadResult(null)}
-              className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
-            >
-              Close
-            </button>
-          </div>
+            <div>
+              <p className="text-sm font-medium">No accounts yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Create your first account to start tracking transactions.
+              </p>
+            </div>
+            <Button className="mt-2" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-4 w-4" />
+              Add your first account
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {accounts.map((account) => (
+            <AccountCard
+              key={account._id}
+              account={account}
+              uploading={uploadingId === account._id}
+              onUpload={(file) => handleFileUpload(account._id, file)}
+            />
+          ))}
         </div>
       )}
+
+      {/* Import result dialog */}
+      <Dialog open={!!uploadResult} onOpenChange={(o) => !o && setUploadResult(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Import complete</DialogTitle>
+            <DialogDescription>
+              {uploadResult?.totalRows ?? 0} row{(uploadResult?.totalRows ?? 0) !== 1 ? 's' : ''} processed.
+            </DialogDescription>
+          </DialogHeader>
+          {uploadResult && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-3">
+                <ImportStat
+                  icon={<CheckCircle2 className="h-4 w-4" />}
+                  label="Imported"
+                  value={uploadResult.importedCount}
+                  tint="success"
+                />
+                <ImportStat
+                  icon={<CopyCheck className="h-4 w-4" />}
+                  label="Duplicates"
+                  value={uploadResult.duplicateCount}
+                  tint="warning"
+                />
+                <ImportStat
+                  icon={<AlertCircle className="h-4 w-4" />}
+                  label="Errors"
+                  value={uploadResult.errorCount}
+                  tint="destructive"
+                />
+              </div>
+              {uploadResult.errors && uploadResult.errors.length > 0 && (
+                <>
+                  <Separator />
+                  <div>
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">Errors</p>
+                    <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-border bg-muted/40 p-3 text-xs scrollbar-thin">
+                      {uploadResult.errors.map((err, i) => (
+                        <div key={i} className="text-destructive">
+                          <span className="font-medium">Row {err.row}:</span> {err.error}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button onClick={() => setUploadResult(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+interface AccountCardProps {
+  account: Account;
+  uploading: boolean;
+  onUpload: (file: File) => void;
+}
+
+function AccountCard({ account, uploading, onUpload }: AccountCardProps) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const balance = account.currentBalance || 0;
+  const isDebt = account.type === 'credit_card' || account.type === 'loan';
+
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader className="gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted text-foreground">
+              {ACCOUNT_ICONS[account.type]}
+            </div>
+            <div>
+              <CardTitle className="text-sm">{account.name}</CardTitle>
+              <CardDescription className="text-xs">
+                {account.institution || 'No institution'}
+              </CardDescription>
+            </div>
+          </div>
+          <Badge variant="outline" className="shrink-0">
+            {ACCOUNT_LABELS[account.type]}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div>
+          <p className="text-xs text-muted-foreground">
+            {isDebt ? 'Outstanding' : 'Available balance'}
+          </p>
+          <p
+            className={cn(
+              'mt-1 text-2xl font-semibold tabular-nums',
+              isDebt && balance > 0 && 'text-destructive'
+            )}
+          >
+            {formatCurrency(balance)}
+          </p>
+          {account.accountNumberMasked && (
+            <p className="mt-1 text-xs font-mono text-muted-foreground">
+              {account.accountNumberMasked}
+            </p>
+          )}
+        </div>
+
+        <Separator />
+
+        <div>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".csv"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                onUpload(file);
+                e.target.value = '';
+              }
+            }}
+          />
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => fileRef.current?.click()}
+            disabled={uploading}
+          >
+            {uploading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Uploading...
+              </>
+            ) : (
+              <>
+                <Upload className="h-4 w-4" />
+                Import CSV
+              </>
+            )}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+interface ImportStatProps {
+  icon: ReactNode;
+  label: string;
+  value: number;
+  tint: 'success' | 'warning' | 'destructive';
+}
+
+function ImportStat({ icon, label, value, tint }: ImportStatProps) {
+  const tintClasses = {
+    success: 'bg-success/10 text-success',
+    warning: 'bg-warning/10 text-warning',
+    destructive: 'bg-destructive/10 text-destructive',
+  };
+  return (
+    <div className="rounded-lg border border-border p-3">
+      <div className={cn('flex h-7 w-7 items-center justify-center rounded-md', tintClasses[tint])}>
+        {icon}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">{label}</p>
+      <p className="text-lg font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
