@@ -4,6 +4,7 @@ import { Account } from '../models/Account';
 import { Transaction } from '../models/Transaction';
 import { parseCSV } from '../services/csvParser';
 import { generateTransactionHash } from '../services/transactionUtils';
+import { appendEvent, TRANSACTION_EVENT_TYPES } from '../eventLog';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -110,7 +111,24 @@ router.post('/:id/import-csv', upload.single('file'), async (req: Request, res: 
         balanceAfter: parsedTx.balance,
         hash,
       });
-      
+
+      // Append to event log first, then persist to Mongo. If Mongo save fails
+      // after this point, the log will have an orphan event that reconciliation
+      // can detect — better than a Mongo row without audit history.
+      appendEvent({
+        type: TRANSACTION_EVENT_TYPES.IMPORTED,
+        streamId: (transaction._id as { toString(): string }).toString(),
+        payload: {
+          userId: req.userId,
+          accountId: accountId,
+          date: parsedTx.date.toISOString(),
+          descriptionEncrypted: transaction._descriptionEncrypted,
+          amount: parsedTx.amount,
+          balanceAfter: parsedTx.balance,
+          hash,
+        },
+      });
+
       await transaction.save();
       importedCount++;
       importedTransactions.push(transaction);
