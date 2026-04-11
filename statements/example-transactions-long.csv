@@ -1,0 +1,103 @@
+Date,Description,Amount,Balance
+2025-01-02,Salary - ACME Corp,28500.00,40500.00
+2025-01-02,Rent Payment - Flat 12B,-9500.00,31000.00
+2025-01-03,Woolworths Groceries,-875.40,30124.60
+2025-01-03,Netflix Subscription,-159.00,29965.60
+2025-01-04,Engen Fuel,-650.00,29315.60
+2025-01-05,Spotify Premium,-59.99,29255.61
+2025-01-05,Uber Eats,-185.50,29070.11
+2025-01-06,Checkers Groceries,-1240.75,27829.36
+2025-01-07,Virgin Active Gym,-499.00,27330.36
+2025-01-08,Eskom Prepaid Electricity,-800.00,26530.36
+2025-01-08,City of Tshwane Water,-425.30,26105.06
+2025-01-09,Clicks Pharmacy,-230.45,25874.61
+2025-01-10,McDonalds,-95.00,25779.61
+2025-01-10,Salary Bonus Q4,5000.00,30779.61
+2025-01-11,Takealot Online Shopping,-1899.00,28880.61
+2025-01-12,Pick n Pay Groceries,-675.20,28205.41
+2025-01-13,ATM Withdrawal - Standard Bank,-1500.00,26705.41
+2025-01-13,Bank Fee - Cash Withdrawal,-12.50,26692.91
+2025-01-14,Discovery Health Insurance,-2450.00,24242.91
+2025-01-15,Mugg and Bean Lunch,-145.80,24097.11
+2025-01-16,DStv Subscription,-899.00,23198.11
+2025-01-17,Showmax,-99.00,23099.11
+2025-01-18,Dis-Chem Pharmacy,-380.25,22718.86
+2025-01-19,Nandos,-178.50,22540.36
+2025-01-20,Shell Fuel,-720.00,21820.36
+2025-01-21,Car Insurance - Outsurance,-1850.00,19970.36
+2025-01-22,Cell C Airtime,-250.00,19720.36
+2025-01-23,Vodacom Contract,-599.00,19121.36
+2025-01-24,Spur Restaurant,-420.75,18700.61
+2025-01-25,Freelance Project Payment,8500.00,27200.61
+2025-01-26,Makro Bulk Shopping,-2150.00,25050.61
+2025-01-27,Ster-Kinekor Movies,-195.00,24855.61
+2025-01-28,Woolworths Groceries,-920.40,23935.21
+2025-01-29,Steers Burger,-85.00,23850.21
+2025-01-30,Interest Earned,45.30,23895.51
+2025-01-31,Monthly Account Fee,-95.00,23800.51
+2025-02-01,Rent Payment - Flat 12B,-9500.00,14300.51
+2025-02-02,Salary - ACME Corp,28500.00,42800.51
+2025-02-02,Transfer to Savings,-5000.00,37800.51
+2025-02-03,Checkers Groceries,-1105.60,36694.91
+2025-02-03,Netflix Subscription,-159.00,36535.91
+2025-02-04,BP Fuel,-680.00,35855.91
+2025-02-05,Spotify Premium,-59.99,35795.92
+2025-02-05,Vida e Caffe,-78.50,35717.42
+2025-02-06,Pick n Pay Groceries,-580.35,35137.07
+2025-02-07,Uber Trip,-145.00,34992.07
+2025-02-08,Sportsmans Warehouse,-1299.00,33693.07
+2025-02-09,Eskom Prepaid Electricity,-750.00,32943.07
+2025-02-10,Clicks Pharmacy,-195.80,32747.27
+2025-02-11,Virgin Active Gym,-499.00,32248.27
+2025-02-12,Kauai Health Food,-125.90,32122.37
+2025-02-13,Valentines Dinner Belville,-890.00,31232.37
+2025-02-14,Flowers Gift,-450.00,30782.37
+2025-02-15,Takealot Online Shopping,-2450.00,28332.37
+2025-02-16,DStv Subscription,-899.00,27433.37
+2025-02-17,Showmax,-99.00,27334.37
+2025-02-18,Dis-Chem Pharmacy,-310.50,27023.87
+2025-02-19,KFC,-110.00,26913.87
+2025-02-20,Shell Fuel,-700.00,26213.87
+2025-02-21,Car Insurance - Outsurance,-1850.00,24363.87
+2025-02-22,Vodacom Contract,-599.00,23764.87
+2025-02-23,ATM Withdrawal - FNB,-2000.00,21764.87
+2025-02-23,Bank Fee - Cash Withdrawal,-15.00,21749.87
+2025-02-24,Woolworths Groceries,-845.25,20904.62
+2025-02-25,Discovery Health Insurance,-2450.00,18454.62
+2025-02-26,Tax Refund - SARS,4200.00,22654.62
+2025-02-27,Game Store Electronics,-3499.00,19155.62
+2025-02-28,Monthly Account Fee,-95.00,19060.62
+2025-03-01,Rent Payment - Flat 12B,-9500.00,9560.62
+2025-03-02,Salary - ACME Corp,28500.00,38060.62
+2025-03-03,Checkers Groceries,-995.40,37065.22
+2025-03-03,Netflix Subscription,-159.00,36906.22
+2025-03-04,Engen Fuel,-715.00,36191.22
+2025-03-05,Spotify Premium,-59.99,36131.23
+2025-03-05,Starbucks,-65.00,36066.23
+2025-03-06,Pick n Pay Groceries,-720.85,35345.38
+2025-03-07,Virgin Active Gym,-499.00,34846.38
+2025-03-08,Eskom Prepaid Electricity,-780.00,34066.38
+2025-03-08,City of Tshwane Water,-398.50,33667.88
+2025-03-09,Clicks Pharmacy,-175.30,33492.58
+2025-03-10,Ocean Basket Restaurant,-560.00,32932.58
+2025-03-11,Cash Deposit,1500.00,34432.58
+2025-03-12,Takealot Online Shopping,-1250.00,33182.58
+2025-03-13,DStv Subscription,-899.00,32283.58
+2025-03-14,Showmax,-99.00,32184.58
+2025-03-15,Dis-Chem Pharmacy,-265.40,31919.18
+2025-03-16,Debonairs Pizza,-189.00,31730.18
+2025-03-17,Shell Fuel,-695.00,31035.18
+2025-03-18,Car Insurance - Outsurance,-1850.00,29185.18
+2025-03-19,Vodacom Contract,-599.00,28586.18
+2025-03-20,Freelance Project Payment,12000.00,40586.18
+2025-03-21,Makro Bulk Shopping,-1895.00,38691.18
+2025-03-22,Woolworths Groceries,-1045.60,37645.58
+2025-03-23,Mugg and Bean Lunch,-165.00,37480.58
+2025-03-24,Transfer to Savings,-5000.00,32480.58
+2025-03-25,Discovery Health Insurance,-2450.00,30030.58
+2025-03-26,Uber Trip,-120.00,29910.58
+2025-03-27,Ster-Kinekor Movies,-220.00,29690.58
+2025-03-28,Interest Earned,52.80,29743.38
+2025-03-29,Bookstore - Exclusive Books,-385.50,29357.88
+2025-03-30,Woolworths Groceries,-675.25,28682.63
+2025-03-31,Monthly Account Fee,-95.00,28587.63

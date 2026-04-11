@@ -50,6 +50,11 @@ coverage/
 *.lcov
 .nyc_output
 
+# Playwright
+**/test-results/
+**/playwright-report/
+**/playwright/.cache/
+
 # TypeScript
 *.tsbuildinfo
 
@@ -61,6 +66,9 @@ coverage/
 
 # MongoDB
 *.mongodb
+
+# Local event-log / sqlite state
+backend/data/
 
 # Temporary files
 *.tmp

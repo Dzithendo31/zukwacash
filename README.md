@@ -62,7 +62,10 @@ zukwacash/
 │   │   └── main.tsx        # Entry point
 │   ├── package.json
 │   └── vite.config.ts
-├── example-transactions.csv
+├── statements/             # Sample CSVs for local testing
+│   ├── example-transactions.csv
+│   ├── example-transactions-long.csv
+│   └── example-transactions-2026.csv
 └── README.md
 ```
 
@@ -183,7 +186,7 @@ Date,Description,Amount,Balance
 - **Amount**: Negative for expenses, positive for income. Comma thousands separator (e.g., `-1,234.56`)
 - **Balance**: Account balance after transaction (same format as Amount)
 
-See `example-transactions.csv` for a sample file.
+See `statements/example-transactions.csv` for a sample file.
 
 ## Usage
 

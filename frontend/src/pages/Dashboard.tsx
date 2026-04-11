@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -13,6 +14,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   AlertTriangle,
+  Calendar,
   PiggyBank,
   Wallet,
   TrendingUp,
@@ -23,6 +25,7 @@ import { getCurrentMonth, formatCurrency, formatDateShort, getMonthName, cn } fr
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
@@ -35,11 +38,14 @@ function getGreeting() {
 }
 
 export default function Dashboard() {
-  const currentMonth = getCurrentMonth();
+  // @dec~ Month picker defaults to current month (YYYY-MM). User can scrub to
+  // past months to view historical income/expenses — the net worth number
+  // itself is all-time per ARCH-001 and does not change with this selection.
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
 
   const { data: analytics, isLoading: analyticsLoading } = useQuery({
-    queryKey: ['analytics', currentMonth],
-    queryFn: () => analyticsApi.getSummary(currentMonth).then((res) => res.data),
+    queryKey: ['analytics', selectedMonth],
+    queryFn: () => analyticsApi.getSummary(selectedMonth).then((res) => res.data),
   });
 
   const { data: recentTransactions, isLoading: txLoading } = useQuery({
@@ -66,7 +72,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Hero greeting + net worth */}
+      {/* Hero greeting + net worth + month picker */}
       <section className="flex flex-col gap-1">
         <p className="text-sm text-muted-foreground">{getGreeting()}</p>
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -82,15 +88,27 @@ export default function Dashboard() {
               )}
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
-              Snapshot for {getMonthName(currentMonth)}
+              Income &amp; expenses shown for {getMonthName(selectedMonth)}
             </p>
           </div>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/analytics">
-              View analytics
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Calendar className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="month"
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value || getCurrentMonth())}
+                className="w-48 pl-9"
+                aria-label="Select month"
+              />
+            </div>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/analytics">
+                View analytics
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
         </div>
       </section>
 
@@ -156,7 +174,7 @@ export default function Dashboard() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Spending by category</CardTitle>
-            <CardDescription>{getMonthName(currentMonth)}</CardDescription>
+            <CardDescription>{getMonthName(selectedMonth)}</CardDescription>
           </CardHeader>
           <CardContent>
             {chartData.length > 0 ? (
@@ -222,7 +240,7 @@ export default function Dashboard() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle>Budget progress</CardTitle>
-              <CardDescription>{getMonthName(currentMonth)}</CardDescription>
+              <CardDescription>{getMonthName(selectedMonth)}</CardDescription>
             </div>
             <Button asChild variant="ghost" size="sm">
               <Link to="/categories">

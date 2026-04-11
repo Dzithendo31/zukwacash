@@ -1,8 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { Transaction } from '../models/Transaction';
-import { Account, AccountType } from '../models/Account';
 import { Budget } from '../models/Budget';
-import { Category } from '../models/Category';
 
 const router = Router();
 
@@ -20,24 +18,25 @@ router.get('/summary', async (req: Request, res: Response) => {
     const startDate = new Date(year, monthNum - 1, 1);
     const endDate = new Date(year, monthNum, 0, 23, 59, 59, 999);
     
-    // Calculate net worth (sum of all account balances)
-    const accounts = await Account.find({ userId: req.userId });
-    let netWorth = 0;
-    
-    for (const account of accounts) {
-      const latestTx = await Transaction
-        .findOne({ accountId: account._id, userId: req.userId })
-        .sort({ date: -1, createdAt: -1 });
-      
-      if (latestTx) {
-        // For credit cards and loans, treat positive balance as debt (subtract from net worth)
-        if (account.type === AccountType.CREDIT_CARD || account.type === AccountType.LOAN) {
-          netWorth -= latestTx.balanceAfter;
-        } else {
-          netWorth += latestTx.balanceAfter;
-        }
-      }
-    }
+    // @dec(ARCH-001) net worth = Σ signed tx.amount across all accounts, all time,
+    // excluding duplicates and transfers. Matches user-facing definition:
+    // "total remaining of all incomes across all accounts minus the expenses".
+    const netWorthAgg = await Transaction.aggregate([
+      {
+        $match: {
+          userId: req.userId,
+          isDuplicate: false,
+          isTransfer: false,
+        },
+      },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: '$amount' },
+        },
+      },
+    ]);
+    const netWorth = netWorthAgg[0]?.total ?? 0;
     
     // Get transactions for the month (excluding duplicates and transfers)
     const transactions = await Transaction.find({
