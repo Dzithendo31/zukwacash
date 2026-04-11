@@ -1,4 +1,4 @@
-// One-shot generator for example-transactions-2026.csv.
+// One-shot generator for statements/example-transactions-2026.csv.
 // Run from the repo root: `node scripts/gen-2026-csv.js`.
 const fs = require('fs');
 const path = require('path');
@@ -137,7 +137,7 @@ for (const [date, desc, amt] of txs) {
   lines.push([date, desc, amt.toFixed(2), bal.toFixed(2)].join(','));
 }
 
-const outPath = path.join(__dirname, '..', 'example-transactions-2026.csv');
+const outPath = path.join(__dirname, '..', 'statements', 'example-transactions-2026.csv');
 fs.writeFileSync(outPath, lines.join('\n') + '\n');
 
 // Print stats
