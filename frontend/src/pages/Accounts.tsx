@@ -13,6 +13,7 @@ import {
   AlertCircle,
   CopyCheck,
   Loader2,
+  Sparkles,
 } from 'lucide-react';
 import { accountsApi } from '@/api/client';
 import { formatCurrency, cn } from '@/lib/utils';
@@ -263,11 +264,17 @@ export default function Accounts() {
           </DialogHeader>
           {uploadResult && (
             <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <ImportStat
                   icon={<CheckCircle2 className="h-4 w-4" />}
                   label="Imported"
                   value={uploadResult.importedCount}
+                  tint="success"
+                />
+                <ImportStat
+                  icon={<Sparkles className="h-4 w-4" />}
+                  label="Auto-categorized"
+                  value={uploadResult.autoCategorizedCount ?? 0}
                   tint="success"
                 />
                 <ImportStat

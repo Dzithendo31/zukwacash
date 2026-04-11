@@ -13,7 +13,11 @@ export interface CategorizationResult {
 
 /**
  * Top-level categorization dispatch: try rules first (fast, free, local),
- * fall back to Claude only for unmatched transactions.
+ * optionally fall back to Claude for unmatched transactions.
+ *
+ * Set `rulesOnly: true` to skip the AI fallback entirely — the CSV import
+ * flow and the "Categorize" button on the Transactions page both use this
+ * mode so the app works with zero API cost and no external dependency.
  *
  * The caller decides whether to apply the result based on the confidence
  * threshold — typically auto-apply above 0.9, leave for review otherwise.
@@ -22,6 +26,7 @@ export async function categorizeTransaction(args: {
   userId: string;
   description: string;
   amount: number;
+  rulesOnly?: boolean;
 }): Promise<CategorizationResult> {
   // 1. Rule match first — free and deterministic
   const ruleHit = await findBestRuleMatch(args.userId, args.description);
@@ -35,7 +40,17 @@ export async function categorizeTransaction(args: {
     };
   }
 
-  // 2. Fall through to Claude for unknowns
+  // 2. Rules-only mode short-circuits here. No rule matched, no AI call.
+  if (args.rulesOnly) {
+    return {
+      categoryId: null,
+      confidence: 0,
+      source: 'none',
+      reasoning: 'No matching rule (rulesOnly mode; AI fallback skipped)',
+    };
+  }
+
+  // 3. Fall through to Claude for unknowns
   try {
     const aiResult = await aiCategorizeTransaction({
       userId: args.userId,

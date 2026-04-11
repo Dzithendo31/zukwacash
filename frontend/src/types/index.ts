@@ -68,6 +68,7 @@ export interface ImportResult {
   totalRows: number;
   importedCount: number;
   duplicateCount: number;
+  autoCategorizedCount: number;
   errorCount: number;
   errors: Array<{ row: number; error: string }>;
   preview: Transaction[];

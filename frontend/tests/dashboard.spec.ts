@@ -142,7 +142,11 @@ test('dashboard: default month = current month, net worth stable, income/expense
     });
   }
 
-  // --- 4. Go back to current month, re-verify zeros (not stale cached values) ---
+  // --- 4. Scrub back to current month and verify DOM matches the API for
+  //       whatever the current month's numbers are (may be 0 if no data in
+  //       that month, non-zero if the test fixtures include current-month
+  //       rows — the test must not hard-code either case).
+  const apiCurrent = await fetchApiSummary(currentMonth());
   await monthInput.fill(currentMonth());
   await expect(
     page.getByText(`Income & expenses shown for ${monthLabel(currentMonth())}`)
@@ -150,13 +154,15 @@ test('dashboard: default month = current month, net worth stable, income/expense
 
   await expect
     .poll(async () => readStatCardValue(page, 'Income this month'), { timeout: 10_000 })
-    .toBeCloseTo(0, 2);
+    .toBeCloseTo(apiCurrent.totalIncome, 2);
 
   await expect
     .poll(async () => readStatCardValue(page, 'Expenses this month'), { timeout: 10_000 })
-    .toBeCloseTo(0, 2);
+    .toBeCloseTo(apiCurrent.totalExpenses, 2);
 
   const heroEnd = await readHeroNetWorth(page);
   expect(heroEnd).toBeCloseTo(heroAtDefault, 2);
-  console.log(`[end=${currentMonth()}] income=0 expenses=0 netWorth=${heroEnd}`);
+  console.log(
+    `[end=${currentMonth()}] income=${apiCurrent.totalIncome} expenses=${apiCurrent.totalExpenses} netWorth=${heroEnd}`
+  );
 });

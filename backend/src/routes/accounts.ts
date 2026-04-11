@@ -1,10 +1,13 @@
 import { Router, Request, Response } from 'express';
 import multer from 'multer';
+import mongoose from 'mongoose';
 import { Account } from '../models/Account';
 import { Transaction } from '../models/Transaction';
+import { CategorizationRule } from '../models/CategorizationRule';
 import { parseCSV } from '../services/csvParser';
 import { generateTransactionHash } from '../services/transactionUtils';
 import { appendEvent, TRANSACTION_EVENT_TYPES } from '../eventLog';
+import { matchDescriptionAgainstRules } from '../categorization';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -82,11 +85,17 @@ router.post('/:id/import-csv', upload.single('file'), async (req: Request, res: 
     
     const csvContent = req.file.buffer.toString('utf-8');
     const parseResult = parseCSV(csvContent);
-    
+
+    // Load this user's categorization rules once, sorted by weight desc,
+    // and reuse the list for every imported transaction. Saves N-1 round
+    // trips compared to calling findBestRuleMatch per tx.
+    const rules = await CategorizationRule.find({ userId: req.userId }).sort({ weight: -1 });
+
     let importedCount = 0;
     let duplicateCount = 0;
+    let autoCategorizedCount = 0;
     const importedTransactions: any[] = [];
-    
+
     for (const parsedTx of parseResult.transactions) {
       const hash = generateTransactionHash(
         accountId,
@@ -94,14 +103,14 @@ router.post('/:id/import-csv', upload.single('file'), async (req: Request, res: 
         parsedTx.description,
         parsedTx.amount
       );
-      
+
       // Check if transaction already exists
       const existing = await Transaction.findOne({ hash });
       if (existing) {
         duplicateCount++;
         continue;
       }
-      
+
       const transaction = new Transaction({
         userId: req.userId,
         accountId: account._id,
@@ -111,6 +120,17 @@ router.post('/:id/import-csv', upload.single('file'), async (req: Request, res: 
         balanceAfter: parsedTx.balance,
         hash,
       });
+
+      // Rule-based auto-categorization. Any rule hit applies — rules are
+      // user-authored mappings (either manually defined or learned from a
+      // prior correction), so we trust them by default. The AI confidence
+      // threshold was designed for a probabilistic model, not for
+      // deterministic lookups. AI fallback is deliberately not invoked
+      // here (Option A: rules only).
+      const ruleHit = matchDescriptionAgainstRules(rules, parsedTx.description);
+      if (ruleHit) {
+        transaction.categoryId = ruleHit.rule.categoryId as mongoose.Types.ObjectId;
+      }
 
       // Append to event log first, then persist to Mongo. If Mongo save fails
       // after this point, the log will have an orphan event that reconciliation
@@ -129,6 +149,22 @@ router.post('/:id/import-csv', upload.single('file'), async (req: Request, res: 
         },
       });
 
+      // Emit the CATEGORIZED event only if a rule actually applied a category.
+      if (transaction.categoryId && ruleHit) {
+        appendEvent({
+          type: TRANSACTION_EVENT_TYPES.CATEGORIZED,
+          streamId: (transaction._id as { toString(): string }).toString(),
+          payload: {
+            userId: req.userId,
+            categoryId: transaction.categoryId.toString(),
+            previousCategoryId: null,
+            source: 'rule',
+            ruleId: (ruleHit.rule._id as { toString(): string }).toString(),
+          },
+        });
+        autoCategorizedCount++;
+      }
+
       await transaction.save();
       importedCount++;
       importedTransactions.push(transaction);
@@ -136,11 +172,12 @@ router.post('/:id/import-csv', upload.single('file'), async (req: Request, res: 
     
     // Get last 10 imported for preview
     const preview = importedTransactions.slice(-10).map(tx => tx.toJSON());
-    
+
     res.json({
       totalRows: parseResult.transactions.length + parseResult.errors.length,
       importedCount,
       duplicateCount,
+      autoCategorizedCount,
       errorCount: parseResult.errors.length,
       errors: parseResult.errors,
       preview,

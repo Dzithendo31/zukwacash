@@ -43,9 +43,24 @@ export async function findBestRuleMatch(
   userId: string,
   description: string
 ): Promise<RuleMatch | null> {
-  const normalized = normalize(description);
   const rules = await CategorizationRule.find({ userId }).sort({ weight: -1 });
+  return matchDescriptionAgainstRules(rules, description);
+}
 
+/**
+ * Batch-friendly variant: match a description against a pre-loaded rule
+ * set. Callers that categorize many transactions in a row (CSV import,
+ * categorize-all) should fetch the user's rules once and pass them in
+ * here to avoid N round-trips to Mongo.
+ *
+ * Rules should already be sorted by weight desc — the first keyword hit
+ * wins, and higher-weight rules produce higher confidence.
+ */
+export function matchDescriptionAgainstRules(
+  rules: ICategorizationRule[],
+  description: string
+): RuleMatch | null {
+  const normalized = normalize(description);
   for (const rule of rules) {
     if (normalized.includes(rule.keyword)) {
       // Confidence curve: weight 1 → 0.70, weight 3 → 0.90, weight 5+ → 0.97

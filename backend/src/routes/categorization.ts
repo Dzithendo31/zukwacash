@@ -56,11 +56,15 @@ router.post('/suggest/:id', async (req: Request, res: Response) => {
  * confidence threshold. Suggestions below the threshold are logged but not
  * applied — the UI can show them on a review queue.
  *
- * Body: { limit?: number } — max number of transactions to process (default 100).
+ * Body: {
+ *   limit?: number,        // max txs to process (default 100, cap 500)
+ *   rulesOnly?: boolean,   // skip the AI fallback, rules-only (default false)
+ * }
  */
 router.post('/categorize-all', async (req: Request, res: Response) => {
   try {
     const limit = Math.min(Number(req.body?.limit) || 100, 500);
+    const rulesOnly = Boolean(req.body?.rulesOnly);
 
     const txs = await Transaction.find({
       userId: req.userId,
@@ -88,11 +92,19 @@ router.post('/categorize-all', async (req: Request, res: Response) => {
         userId: req.userId,
         description: tx.description,
         amount: tx.amount,
+        rulesOnly,
       });
 
       const id = (tx._id as mongoose.Types.ObjectId).toString();
+      // In rulesOnly mode any rule hit applies — rules are user-authored
+      // mappings (manual or learned-from-correction), so the AI confidence
+      // threshold doesn't really apply to them. For the AI path the
+      // threshold still gates whether a probabilistic guess gets saved.
       const shouldApply =
-        result.categoryId !== null && result.confidence >= AUTO_APPLY_CONFIDENCE_THRESHOLD;
+        result.categoryId !== null &&
+        (rulesOnly
+          ? result.source === 'rule'
+          : result.confidence >= AUTO_APPLY_CONFIDENCE_THRESHOLD);
 
       if (result.categoryId) {
         appendEvent({

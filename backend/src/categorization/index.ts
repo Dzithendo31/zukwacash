@@ -2,6 +2,7 @@ export {
   normalize,
   extractKeywords,
   findBestRuleMatch,
+  matchDescriptionAgainstRules,
   reinforceRule,
   weakenRule,
   RuleMatch,

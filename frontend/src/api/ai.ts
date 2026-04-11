@@ -35,8 +35,16 @@ export interface BatchCategorizationResult {
 export const categorizationApi = {
   suggest: (transactionId: string) =>
     api.post<CategorizationResult>(`/categorization/suggest/${transactionId}`),
-  categorizeAll: (limit = 100) =>
-    api.post<BatchCategorizationResult>('/categorization/categorize-all', { limit }),
+  /**
+   * Run the batch categorizer. Pass `rulesOnly: true` to skip the AI
+   * fallback — this is how the Transactions page "Categorize" button
+   * works so it never costs API credits.
+   */
+  categorizeAll: (opts: { limit?: number; rulesOnly?: boolean } = {}) =>
+    api.post<BatchCategorizationResult>('/categorization/categorize-all', {
+      limit: opts.limit ?? 500,
+      rulesOnly: opts.rulesOnly ?? false,
+    }),
   normalizeMerchants: (descriptions: string[]) =>
     api.post<{ merchants: Array<{ original: string; normalized: string }> }>(
       '/categorization/normalize-merchants',
