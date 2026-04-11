@@ -4,9 +4,12 @@ export { getEventsForStream, getAllEvents, countEvents } from './query';
 export {
   TRANSACTION_EVENT_TYPES,
   TransactionEventType,
+  EventSource,
   TransactionImportedPayload,
   TransactionCategorizedPayload,
   TransactionUncategorizedPayload,
   TransactionMarkedDuplicatePayload,
+  TransactionAiSuggestedPayload,
+  TransactionFlaggedPayload,
   PersistedEvent,
 } from './events';

@@ -4,6 +4,7 @@ import { Account } from '../models/Account';
 import { Category } from '../models/Category';
 import mongoose from 'mongoose';
 import { appendEvent, getEventsForStream, TRANSACTION_EVENT_TYPES } from '../eventLog';
+import { learnFromUserCorrection } from '../categorization/learning';
 
 const router = Router();
 
@@ -161,6 +162,7 @@ router.patch('/:id/category', async (req: Request, res: Response) => {
           userId: req.userId,
           categoryId: newCategoryId.toString(),
           previousCategoryId,
+          source: 'user',
         },
       });
     } else {
@@ -170,8 +172,20 @@ router.patch('/:id/category', async (req: Request, res: Response) => {
         payload: {
           userId: req.userId,
           previousCategoryId,
+          source: 'user',
         },
       });
+    }
+
+    // Fire-and-forget learning hook: every user correction becomes a rule
+    // (or strengthens an existing one). Runs after the response is sent
+    // so the user doesn't wait on it.
+    if (newCategoryId && previousCategoryId !== newCategoryId.toString()) {
+      learnFromUserCorrection({
+        userId: req.userId,
+        description: existing.description,
+        categoryId: newCategoryId.toString(),
+      }).catch((err) => console.error('learning hook failed:', err));
     }
 
     const transaction = await Transaction.findOneAndUpdate(

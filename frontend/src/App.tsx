@@ -8,6 +8,9 @@ import Accounts from '@/pages/Accounts';
 import Transactions from '@/pages/Transactions';
 import Categories from '@/pages/Categories';
 import Settings from '@/pages/Settings';
+import Insights from '@/pages/Insights';
+import Goals from '@/pages/Goals';
+import Ask from '@/pages/Ask';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -30,6 +33,9 @@ function App() {
               <Route path="/accounts" element={<Accounts />} />
               <Route path="/transactions" element={<Transactions />} />
               <Route path="/categories" element={<Categories />} />
+              <Route path="/insights" element={<Insights />} />
+              <Route path="/goals" element={<Goals />} />
+              <Route path="/ask" element={<Ask />} />
               <Route path="/settings" element={<Settings />} />
             </Routes>
           </Layout>

@@ -12,10 +12,18 @@ export const TRANSACTION_EVENT_TYPES = {
   CATEGORIZED: 'TransactionCategorized',
   UNCATEGORIZED: 'TransactionUncategorized',
   MARKED_DUPLICATE: 'TransactionMarkedDuplicate',
+  AI_SUGGESTED: 'TransactionAiSuggested',
+  FLAGGED: 'TransactionFlagged',
 } as const;
 
 export type TransactionEventType =
   (typeof TRANSACTION_EVENT_TYPES)[keyof typeof TRANSACTION_EVENT_TYPES];
+
+/**
+ * Who or what triggered a state change. Attached to categorization events
+ * so the audit trail can distinguish user edits from automated actions.
+ */
+export type EventSource = 'user' | 'rule' | 'ai';
 
 interface EncryptedField {
   iv: string;
@@ -36,16 +44,38 @@ export interface TransactionImportedPayload {
 export interface TransactionCategorizedPayload {
   userId: string;
   categoryId: string;
+  previousCategoryId: string | null;
+  source: EventSource;
+  // present when source === 'rule'
+  ruleId?: string;
+  // present when source === 'ai'
+  aiConfidence?: number;
+  aiReasoning?: string;
 }
 
 export interface TransactionUncategorizedPayload {
   userId: string;
   previousCategoryId: string | null;
+  source: EventSource;
 }
 
 export interface TransactionMarkedDuplicatePayload {
   userId: string;
   duplicateOf: string | null;
+}
+
+export interface TransactionAiSuggestedPayload {
+  userId: string;
+  categoryId: string;
+  confidence: number;
+  reasoning: string;
+  applied: boolean;
+}
+
+export interface TransactionFlaggedPayload {
+  userId: string;
+  reason: 'anomaly' | 'new_merchant' | 'subscription_detected' | 'duplicate_charge';
+  details: Record<string, unknown>;
 }
 
 /**
