@@ -67,6 +67,9 @@ coverage/
 # MongoDB
 *.mongodb
 
+# Local event-log / sqlite state
+backend/data/
+
 # Temporary files
 *.tmp
 *.temp

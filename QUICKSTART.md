@@ -77,7 +77,9 @@ npm run dev
    - Click "+ Add Account"
    - Example: Name="FNB Cheque", Type="bank"
 3. **Import transactions**:
-   - Use the provided `example-transactions.csv` file
+   - Use one of the provided sample files in `statements/`
+     (`example-transactions.csv`, `example-transactions-long.csv`,
+     or `example-transactions-2026.csv`)
    - Click "Choose File" on your account card
    - Review import results
 4. **Create categories** (if not seeded):
@@ -174,7 +176,10 @@ zukwacash/
 │   │   ├── api/            # API client
 │   │   └── App.tsx         # Router setup
 │   └── .env                # Frontend config
-└── example-transactions.csv
+└── statements/             # Sample CSVs for local testing
+    ├── example-transactions.csv
+    ├── example-transactions-long.csv
+    └── example-transactions-2026.csv
 ```
 
 Happy tracking! 💰
