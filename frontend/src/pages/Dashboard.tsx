@@ -1,166 +1,453 @@
+import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { analyticsApi, transactionsApi } from '../api/client';
-import { getCurrentMonth, formatCurrency, formatDate } from '../lib/utils';
-import Card from '../components/Card';
-import ProgressBar from '../components/ProgressBar';
-import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
+import { Link } from 'react-router-dom';
+import {
+  PieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+} from 'recharts';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ArrowDownRight,
+  AlertTriangle,
+  PiggyBank,
+  Wallet,
+  TrendingUp,
+  Receipt,
+} from 'lucide-react';
+import { analyticsApi, transactionsApi } from '@/api/client';
+import { getCurrentMonth, formatCurrency, formatDateShort, getMonthName, cn } from '@/lib/utils';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Separator } from '@/components/ui/separator';
+
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
 
 export default function Dashboard() {
   const currentMonth = getCurrentMonth();
 
-  const { data: analytics } = useQuery({
+  const { data: analytics, isLoading: analyticsLoading } = useQuery({
     queryKey: ['analytics', currentMonth],
     queryFn: () => analyticsApi.getSummary(currentMonth).then((res) => res.data),
   });
 
-  const { data: recentTransactions } = useQuery({
+  const { data: recentTransactions, isLoading: txLoading } = useQuery({
     queryKey: ['transactions', 'recent'],
     queryFn: () =>
       transactionsApi
-        .getAll({ page: 1, pageSize: 10, includeDuplicates: false })
+        .getAll({ page: 1, pageSize: 8, includeDuplicates: false })
         .then((res) => res.data.transactions),
   });
 
-  const chartData = analytics?.categoryBreakdown.map((cat) => ({
-    name: cat.name,
-    value: cat.total,
-    color: cat.color,
-  })) || [];
+  const chartData =
+    analytics?.categoryBreakdown.map((cat) => ({
+      name: cat.name,
+      value: cat.total,
+      color: cat.color,
+    })) || [];
 
   const overBudgetItems = analytics?.budgetUsage.filter((b) => b.overBudget) || [];
+  const netIncome = (analytics?.totalIncome ?? 0) - (analytics?.totalExpenses ?? 0);
+  const savingsRate =
+    analytics && analytics.totalIncome > 0
+      ? Math.round((netIncome / analytics.totalIncome) * 100)
+      : 0;
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-gray-800">Dashboard</h1>
-
-      {/* Alerts */}
-      {overBudgetItems.length > 0 && (
-        <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded">
-          <h3 className="font-semibold text-red-800 mb-2">Budget Alerts</h3>
-          {overBudgetItems.map((item) => (
-            <p key={item.budgetId} className="text-red-700 text-sm">
-              You've exceeded your <strong>{item.categoryName}</strong> budget by{' '}
-              <strong>{formatCurrency(Math.abs(item.remaining))}</strong> this month.
+      {/* Hero greeting + net worth */}
+      <section className="flex flex-col gap-1">
+        <p className="text-sm text-muted-foreground">{getGreeting()}</p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-muted-foreground">Total net worth</p>
+            <div className="mt-1 flex items-baseline gap-3">
+              {analyticsLoading ? (
+                <Skeleton className="h-10 w-64" />
+              ) : (
+                <span className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">
+                  {formatCurrency(analytics?.netWorth || 0)}
+                </span>
+              )}
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Snapshot for {getMonthName(currentMonth)}
             </p>
-          ))}
+          </div>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/analytics">
+              View analytics
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
         </div>
+      </section>
+
+      {/* Over-budget alerts */}
+      {overBudgetItems.length > 0 && (
+        <Card className="border-destructive/40 bg-destructive/5">
+          <CardContent className="flex items-start gap-3 p-4">
+            <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+              <AlertTriangle className="h-4 w-4" />
+            </div>
+            <div className="flex-1 space-y-1">
+              <p className="text-sm font-semibold text-foreground">
+                {overBudgetItems.length} budget{overBudgetItems.length > 1 ? 's' : ''} exceeded
+              </p>
+              <ul className="space-y-0.5 text-sm text-muted-foreground">
+                {overBudgetItems.slice(0, 3).map((item) => (
+                  <li key={item.budgetId}>
+                    <span className="font-medium text-foreground">{item.categoryName}</span> over
+                    by {formatCurrency(Math.abs(item.remaining))}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card>
-          <div className="text-sm text-gray-500 mb-1">Net Worth</div>
-          <div className="text-3xl font-bold text-gray-800">
-            {formatCurrency(analytics?.netWorth || 0)}
-          </div>
-        </Card>
+      {/* Stat cards */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          icon={<Wallet className="h-4 w-4" />}
+          label="Net worth"
+          value={formatCurrency(analytics?.netWorth || 0)}
+          loading={analyticsLoading}
+        />
+        <StatCard
+          icon={<ArrowDownRight className="h-4 w-4" />}
+          label="Income this month"
+          value={formatCurrency(analytics?.totalIncome || 0)}
+          tint="success"
+          loading={analyticsLoading}
+        />
+        <StatCard
+          icon={<ArrowUpRight className="h-4 w-4" />}
+          label="Expenses this month"
+          value={formatCurrency(analytics?.totalExpenses || 0)}
+          tint="destructive"
+          loading={analyticsLoading}
+        />
+        <StatCard
+          icon={<PiggyBank className="h-4 w-4" />}
+          label="Savings rate"
+          value={`${savingsRate}%`}
+          caption={netIncome >= 0 ? `+${formatCurrency(netIncome)} saved` : `${formatCurrency(netIncome)} overspent`}
+          tint={netIncome >= 0 ? 'success' : 'destructive'}
+          loading={analyticsLoading}
+        />
+      </section>
 
-        <Card>
-          <div className="text-sm text-gray-500 mb-1">Total Income (This Month)</div>
-          <div className="text-3xl font-bold text-green-600">
-            {formatCurrency(analytics?.totalIncome || 0)}
-          </div>
-        </Card>
-
-        <Card>
-          <div className="text-sm text-gray-500 mb-1">Total Expenses (This Month)</div>
-          <div className="text-3xl font-bold text-red-600">
-            {formatCurrency(analytics?.totalExpenses || 0)}
-          </div>
-        </Card>
-      </div>
-
-      {/* Charts and Tables */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Spending by Category */}
-        <Card title="Spending by Category">
-          {chartData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={300}>
-              <PieChart>
-                <Pie
-                  data={chartData}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={100}
-                  label
-                >
-                  {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value: number) => formatCurrency(value)} />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : (
-            <p className="text-gray-500 text-center py-8">No spending data for this month</p>
-          )}
-        </Card>
-
-        {/* Budget Progress */}
-        <Card title="Budget Progress">
-          <div className="space-y-4">
-            {analytics?.budgetUsage.length ? (
-              analytics.budgetUsage.map((budget) => (
-                <div key={budget.budgetId}>
-                  <div className="flex justify-between mb-2">
-                    <span className="text-sm font-medium text-gray-700">
-                      {budget.categoryName}
-                    </span>
-                    <span className="text-sm text-gray-600">
-                      {formatCurrency(budget.spent)} / {formatCurrency(budget.limit)}
-                    </span>
-                  </div>
-                  <ProgressBar percentage={budget.percentage} />
-                </div>
-              ))
-            ) : (
-              <p className="text-gray-500 text-center py-8">No budgets set for this month</p>
-            )}
-          </div>
-        </Card>
-      </div>
-
-      {/* Recent Transactions */}
-      <Card title="Recent Transactions">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b">
-                <th className="text-left py-3 px-2 text-sm font-semibold text-gray-700">Date</th>
-                <th className="text-left py-3 px-2 text-sm font-semibold text-gray-700">Description</th>
-                <th className="text-left py-3 px-2 text-sm font-semibold text-gray-700">Category</th>
-                <th className="text-right py-3 px-2 text-sm font-semibold text-gray-700">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recentTransactions?.slice(0, 10).map((tx) => (
-                <tr key={tx._id} className="border-b hover:bg-gray-50">
-                  <td className="py-3 px-2 text-sm text-gray-600">{formatDate(tx.date)}</td>
-                  <td className="py-3 px-2 text-sm text-gray-800">{tx.description}</td>
-                  <td className="py-3 px-2 text-sm">
-                    {tx.categoryId && typeof tx.categoryId === 'object' ? (
-                      <span
-                        className="inline-block px-2 py-1 rounded text-xs"
-                        style={{ backgroundColor: tx.categoryId.color + '20', color: tx.categoryId.color }}
+      {/* Spending + budgets row */}
+      <section className="grid gap-4 lg:grid-cols-5">
+        {/* Spending by category */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Spending by category</CardTitle>
+            <CardDescription>{getMonthName(currentMonth)}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {chartData.length > 0 ? (
+              <div className="flex flex-col gap-4">
+                <div className="h-[220px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={chartData}
+                        dataKey="value"
+                        nameKey="name"
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={60}
+                        outerRadius={90}
+                        paddingAngle={2}
+                        stroke="none"
                       >
-                        {tx.categoryId.name}
+                        {chartData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        formatter={(value: number) => formatCurrency(value)}
+                        contentStyle={{
+                          background: 'hsl(var(--popover))',
+                          border: '1px solid hsl(var(--border))',
+                          borderRadius: 8,
+                          fontSize: 12,
+                        }}
+                        labelStyle={{ color: 'hsl(var(--foreground))' }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="space-y-1.5">
+                  {chartData.slice(0, 5).map((entry) => (
+                    <div key={entry.name} className="flex items-center gap-3 text-sm">
+                      <span
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        style={{ backgroundColor: entry.color }}
+                      />
+                      <span className="flex-1 truncate text-foreground">{entry.name}</span>
+                      <span className="tabular-nums text-muted-foreground">
+                        {formatCurrency(entry.value)}
                       </span>
-                    ) : (
-                      <span className="text-gray-400 text-xs">Uncategorized</span>
-                    )}
-                  </td>
-                  <td className={`py-3 px-2 text-sm font-medium text-right ${tx.amount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    {formatCurrency(tx.amount)}
-                  </td>
-                </tr>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <EmptyHint
+                icon={<TrendingUp className="h-5 w-5" />}
+                title="No spending yet"
+                body="Import a CSV on your accounts page to see category breakdowns."
+              />
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Budget progress */}
+        <Card className="lg:col-span-3">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>Budget progress</CardTitle>
+              <CardDescription>{getMonthName(currentMonth)}</CardDescription>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/categories">
+                Manage
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {analytics?.budgetUsage.length ? (
+              <div className="space-y-5">
+                {analytics.budgetUsage.slice(0, 5).map((budget) => {
+                  const pct = Math.min(budget.percentage, 100);
+                  const indicatorClass =
+                    budget.percentage >= 100
+                      ? 'bg-destructive'
+                      : budget.percentage >= 80
+                        ? 'bg-warning'
+                        : 'bg-success';
+                  return (
+                    <div key={budget.budgetId} className="space-y-2">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: budget.categoryColor }}
+                          />
+                          <span className="text-sm font-medium">{budget.categoryName}</span>
+                          {budget.overBudget && (
+                            <Badge variant="destructive" className="ml-1">
+                              Over
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="text-right text-xs tabular-nums text-muted-foreground">
+                          <span className="font-medium text-foreground">
+                            {formatCurrency(budget.spent)}
+                          </span>{' '}
+                          / {formatCurrency(budget.limit)}
+                        </div>
+                      </div>
+                      <Progress value={pct} indicatorClassName={indicatorClass} />
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <EmptyHint
+                icon={<PiggyBank className="h-5 w-5" />}
+                title="No budgets set"
+                body="Set monthly limits on the Categories page to track your progress."
+                action={
+                  <Button asChild size="sm">
+                    <Link to="/categories">Set budgets</Link>
+                  </Button>
+                }
+              />
+            )}
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Recent transactions */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle>Recent transactions</CardTitle>
+            <CardDescription>Latest activity across all accounts</CardDescription>
+          </div>
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/transactions">
+              See all
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {txLoading ? (
+            <div className="space-y-2">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full" />
               ))}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          ) : recentTransactions && recentTransactions.length > 0 ? (
+            <ul className="divide-y divide-border">
+              {recentTransactions.map((tx) => {
+                const category =
+                  tx.categoryId && typeof tx.categoryId === 'object' ? tx.categoryId : null;
+                const positive = tx.amount >= 0;
+                return (
+                  <li key={tx._id} className="flex items-center gap-3 py-3">
+                    <div
+                      className={cn(
+                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
+                        positive
+                          ? 'bg-success/10 text-success'
+                          : 'bg-destructive/10 text-destructive'
+                      )}
+                    >
+                      {positive ? (
+                        <ArrowDownRight className="h-4 w-4" />
+                      ) : (
+                        <ArrowUpRight className="h-4 w-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {tx.description}
+                      </p>
+                      <div className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+                        <span>{formatDateShort(tx.date)}</span>
+                        {category && (
+                          <>
+                            <Separator orientation="vertical" className="h-3" />
+                            <span
+                              className="inline-flex items-center gap-1.5"
+                              style={{ color: category.color }}
+                            >
+                              <span
+                                className="h-1.5 w-1.5 rounded-full"
+                                style={{ backgroundColor: category.color }}
+                              />
+                              {category.name}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div
+                      className={cn(
+                        'text-sm font-semibold tabular-nums',
+                        positive ? 'text-success' : 'text-foreground'
+                      )}
+                    >
+                      {positive ? '+' : ''}
+                      {formatCurrency(tx.amount)}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <EmptyHint
+              icon={<Receipt className="h-5 w-5" />}
+              title="No transactions yet"
+              body="Create an account and upload a CSV to get started."
+              action={
+                <Button asChild size="sm">
+                  <Link to="/accounts">Go to accounts</Link>
+                </Button>
+              }
+            />
+          )}
+        </CardContent>
       </Card>
+    </div>
+  );
+}
+
+interface StatCardProps {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  caption?: string;
+  tint?: 'default' | 'success' | 'destructive';
+  loading?: boolean;
+}
+
+function StatCard({ icon, label, value, caption, tint = 'default', loading }: StatCardProps) {
+  return (
+    <Card>
+      <CardContent className="p-5">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium text-muted-foreground">{label}</span>
+          <div
+            className={cn(
+              'flex h-8 w-8 items-center justify-center rounded-lg',
+              tint === 'success'
+                ? 'bg-success/10 text-success'
+                : tint === 'destructive'
+                  ? 'bg-destructive/10 text-destructive'
+                  : 'bg-muted text-muted-foreground'
+            )}
+          >
+            {icon}
+          </div>
+        </div>
+        <div className="mt-3">
+          {loading ? (
+            <Skeleton className="h-8 w-32" />
+          ) : (
+            <p className="text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
+          )}
+          {caption && !loading && (
+            <p
+              className={cn(
+                'mt-1 text-xs',
+                tint === 'destructive' ? 'text-destructive' : 'text-muted-foreground'
+              )}
+            >
+              {caption}
+            </p>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+interface EmptyHintProps {
+  icon: ReactNode;
+  title: string;
+  body: string;
+  action?: ReactNode;
+}
+
+function EmptyHint({ icon, title, body, action }: EmptyHintProps) {
+  return (
+    <div className="flex flex-col items-center gap-2 py-8 text-center">
+      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        {icon}
+      </div>
+      <p className="text-sm font-medium text-foreground">{title}</p>
+      <p className="max-w-xs text-xs text-muted-foreground">{body}</p>
+      {action && <div className="mt-2">{action}</div>}
     </div>
   );
 }
