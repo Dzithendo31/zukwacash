@@ -8,6 +8,10 @@ import transactionsRouter from './routes/transactions';
 import categoriesRouter from './routes/categories';
 import budgetsRouter from './routes/budgets';
 import analyticsRouter from './routes/analytics';
+import categorizationRouter from './routes/categorization';
+import insightsRouter from './routes/insights';
+import advancedRouter from './routes/advanced';
+import goalsRouter from './routes/goals';
 
 dotenv.config();
 
@@ -26,6 +30,10 @@ app.use('/api/transactions', transactionsRouter);
 app.use('/api/categories', categoriesRouter);
 app.use('/api/budgets', budgetsRouter);
 app.use('/api/analytics', analyticsRouter);
+app.use('/api/categorization', categorizationRouter);
+app.use('/api/insights', insightsRouter);
+app.use('/api/advanced', advancedRouter);
+app.use('/api/goals', goalsRouter);
 
 // Health check
 app.get('/api/health', (req, res) => {

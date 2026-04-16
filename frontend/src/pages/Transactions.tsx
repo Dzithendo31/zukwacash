@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Search, ArrowLeftRight, CopyCheck, ChevronLeft, ChevronRight, Receipt } from 'lucide-react';
+import {
+  Search,
+  ArrowLeftRight,
+  CopyCheck,
+  ChevronLeft,
+  ChevronRight,
+  Receipt,
+  Sparkles,
+  Loader2,
+} from 'lucide-react';
 import { transactionsApi, categoriesApi, accountsApi } from '@/api/client';
+import { categorizationApi, type BatchCategorizationResult } from '@/api/ai';
 import { formatCurrency, formatDate, cn } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -60,16 +70,65 @@ export default function Transactions() {
     },
   });
 
+  // Rule-based bulk categorize for all uncategorized transactions. Uses the
+  // rulesOnly flag so it never calls the AI fallback — free and local.
+  const [lastCategorizeResult, setLastCategorizeResult] =
+    useState<BatchCategorizationResult | null>(null);
+
+  const categorizeMutation = useMutation({
+    mutationFn: () =>
+      categorizationApi.categorizeAll({ limit: 500, rulesOnly: true }).then((res) => res.data),
+    onSuccess: (data) => {
+      setLastCategorizeResult(data);
+      queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics'] });
+    },
+  });
+
   const resetPage = (next: Partial<typeof filters>) =>
     setFilters((prev) => ({ ...prev, ...next, page: 1 }));
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-sm text-muted-foreground">
-          {txData?.total ? `${txData.total.toLocaleString()} total` : 'All activity'}
-        </p>
-        <h2 className="text-2xl font-semibold tracking-tight">Transactions</h2>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-sm text-muted-foreground">
+            {txData?.total ? `${txData.total.toLocaleString()} total` : 'All activity'}
+          </p>
+          <h2 className="text-2xl font-semibold tracking-tight">Transactions</h2>
+        </div>
+        <div className="flex flex-col items-start gap-1 sm:items-end">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => categorizeMutation.mutate()}
+            disabled={categorizeMutation.isPending}
+            aria-label="Categorize uncategorized transactions"
+          >
+            {categorizeMutation.isPending ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4" />
+            )}
+            {categorizeMutation.isPending ? 'Categorizing…' : 'Categorize uncategorized'}
+          </Button>
+          {categorizeMutation.isError && (
+            <p className="text-xs text-destructive">
+              Failed to categorize — check backend logs.
+            </p>
+          )}
+          {lastCategorizeResult && !categorizeMutation.isPending && (
+            <p className="text-xs text-muted-foreground" data-testid="categorize-result">
+              {lastCategorizeResult.applied > 0
+                ? `Categorized ${lastCategorizeResult.applied} of ${lastCategorizeResult.processed} uncategorized`
+                : lastCategorizeResult.processed === 0
+                  ? 'Nothing to categorize — everything already tagged.'
+                  : `No rules matched the ${lastCategorizeResult.processed} uncategorized transaction${
+                      lastCategorizeResult.processed === 1 ? '' : 's'
+                    }. Assign one manually to teach the engine.`}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* Filters */}
